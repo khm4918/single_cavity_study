@@ -1,0 +1,43 @@
+# find and save important directories
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export IPFOAM_DIR="$HOME/OpenFOAM/initialProfileFoam/"
+
+#run blockMesh in case file
+cd $SCRIPT_DIR
+blockMesh
+
+# delete constant, system and 0 folders from iPF
+cd $IPFOAM_DIR
+rm -r constant system 0
+cp -r base_fields_sqmesh_custrange 0
+
+# copy constant and system folders to iPF
+cd $SCRIPT_DIR
+cp -r constant $IPFOAM_DIR/constant
+cp -r system $IPFOAM_DIR/system
+
+# remove old createFields file and replace with case template
+cd $IPFOAM_DIR
+rm createFields.H
+cp History/Experimental/cyl_cav_rmi/single_cavity/single_arccav16.H createFields.H
+
+# open iPF and generate fields
+cd $IPFOAM_DIR
+wclean
+wmake
+initialProfileFoam
+
+# copy iPF output to case directory
+rm -r $SCRIPT_DIR/0
+cp -r 0 $SCRIPT_DIR/0
+
+# change naming convention to case file
+cd $SCRIPT_DIR/0
+mv alpha1 alpha.fluid
+mv rho1 rho.fluid
+mv rho2 rho.gas
+
+#open 0 files and change object notation
+sed -i 's/\(object[[:space:]]*\).*;/\1alpha.fluid;/' alpha.fluid
+sed -i 's/\(object[[:space:]]*\).*;/\1rho.fluid;/' rho.fluid
+sed -i 's/\(object[[:space:]]*\).*;/\1rho.gas;/' rho.gas
